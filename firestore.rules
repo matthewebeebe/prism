@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isProjectMember(projectId) {
+      return isAuth() &&
+        request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.memberIds;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuth();
+      allow create: if isAuth() && request.auth.uid == userId;
+      allow update: if isAuth() && request.auth.uid == userId;
+    }
+
+    // Projects collection
+    match /projects/{projectId} {
+      // Allow reading for members
+      allow read: if isProjectMember(projectId);
+      // Allow reading by invite code query (for joining)
+      allow list: if isAuth();
+      allow create: if isAuth();
+      allow update: if isProjectMember(projectId);
+      allow delete: if isAuth() && request.auth.uid == resource.data.ownerId;
+
+      // Ideas subcollection
+      match /ideas/{ideaId} {
+        allow read: if isProjectMember(projectId);
+        allow create: if isProjectMember(projectId);
+        allow update: if isProjectMember(projectId);
+        allow delete: if isProjectMember(projectId);
+      }
+
+      // Criteria subcollection
+      match /criteria/{criterionId} {
+        allow read: if isProjectMember(projectId);
+        allow create: if isProjectMember(projectId);
+        allow update: if isProjectMember(projectId);
+        allow delete: if isProjectMember(projectId);
+      }
+
+      // Scores subcollection
+      match /scores/{scoreDocId} {
+        allow read: if isProjectMember(projectId);
+        allow create: if isProjectMember(projectId) &&
+          request.auth.uid == request.resource.data.userId;
+        allow update: if isProjectMember(projectId) &&
+          request.auth.uid == resource.data.userId;
+        allow delete: if isProjectMember(projectId) &&
+          request.auth.uid == resource.data.userId;
+      }
+    }
+  }
+}
